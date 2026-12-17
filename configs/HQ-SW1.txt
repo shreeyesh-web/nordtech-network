@@ -1,0 +1,100 @@
+! =====================================================
+! Nordtech GmbH - HQ-SW1 (Berlin office switch, root bridge)
+! Device: Cisco 2960
+! Status: draft, not yet tested in Packet Tracer
+! Replace every CHANGE_ME before use.
+! =====================================================
+hostname HQ-SW1
+no ip domain-lookup
+ip domain-name nordtech.local
+service password-encryption
+enable secret CHANGE_ME
+username admin privilege 15 secret CHANGE_ME
+banner motd # Authorized access only / Nur autorisierter Zugriff #
+!
+! ---------- VLANs ----------
+vlan 10
+ name ADMIN
+vlan 20
+ name SALES
+vlan 30
+ name SERVERS
+vlan 99
+ name MANAGEMENT
+vlan 999
+ name NATIVE-UNUSED
+!
+! ---------- Spanning tree: this switch is the root bridge ----------
+spanning-tree mode rapid-pvst
+spanning-tree vlan 10,20,30,99 priority 4096
+!
+! ---------- Access ports ----------
+interface range FastEthernet0/1 - 10
+ description Admin PCs
+ switchport mode access
+ switchport access vlan 10
+ switchport port-security
+ switchport port-security maximum 2
+ switchport port-security mac-address sticky
+ switchport port-security violation restrict
+ spanning-tree portfast
+ spanning-tree bpduguard enable
+!
+interface range FastEthernet0/11 - 20
+ description Sales PCs
+ switchport mode access
+ switchport access vlan 20
+ switchport port-security
+ switchport port-security maximum 2
+ switchport port-security mac-address sticky
+ switchport port-security violation restrict
+ spanning-tree portfast
+ spanning-tree bpduguard enable
+!
+interface range FastEthernet0/21 - 24
+ description Unused
+ switchport mode access
+ switchport access vlan 999
+ shutdown
+!
+! ---------- Trunks ----------
+interface GigabitEthernet0/1
+ description Trunk to HQ-R1 Gi0/0
+ switchport mode trunk
+ switchport trunk native vlan 999
+ switchport trunk allowed vlan 10,20,30,99,999
+!
+interface GigabitEthernet0/2
+ description Trunk to HQ-SW2 Gi0/1
+ switchport mode trunk
+ switchport trunk native vlan 999
+ switchport trunk allowed vlan 10,20,30,99,999
+!
+! ---------- Management ----------
+interface Vlan1
+ no ip address
+ shutdown
+!
+interface Vlan99
+ description Management
+ ip address 192.168.99.11 255.255.255.0
+ no shutdown
+!
+ip default-gateway 192.168.99.1
+!
+! Only the admin VLAN may open SSH sessions to this switch.
+access-list 10 permit 192.168.10.0 0.0.0.255
+!
+line con 0
+ logging synchronous
+ login local
+!
+line vty 0 15
+ access-class 10 in
+ transport input ssh
+ login local
+!
+! After pasting, generate the SSH keys and enable SSH version 2:
+!   crypto key generate rsa      (choose 1024 bits)
+!   ip ssh version 2
+end

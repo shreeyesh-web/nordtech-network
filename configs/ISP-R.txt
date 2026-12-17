@@ -1,0 +1,26 @@
+! =====================================================
+! ISP-R - simulated internet provider router
+! Device: Cisco 2911
+! Status: draft, not yet tested in Packet Tracer
+! =====================================================
+hostname ISP-R
+no ip domain-lookup
+enable secret CHANGE_ME
+!
+interface GigabitEthernet0/0
+ description Customer link to Nordtech HQ-R1 Gi0/2
+ ip address 203.0.113.1 255.255.255.252
+ no shutdown
+!
+interface GigabitEthernet0/1
+ description Simulated internet server network
+ ip address 198.51.100.1 255.255.255.0
+ no shutdown
+!
+interface GigabitEthernet0/2
+ description Unused
+ shutdown
+!
+! No route to the Nordtech private networks is needed:
+! HQ-R1 translates them to 203.0.113.2 with PAT.
+end

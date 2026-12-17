@@ -1,0 +1,80 @@
+! =====================================================
+! Nordtech GmbH - BR-R1 (Hamburg branch router)
+! Device: Cisco 2911
+! Status: draft, not yet tested in Packet Tracer
+! Replace every CHANGE_ME before use.
+! =====================================================
+hostname BR-R1
+no ip domain-lookup
+ip domain-name nordtech.local
+service password-encryption
+enable secret CHANGE_ME
+username admin privilege 15 secret CHANGE_ME
+banner motd # Authorized access only / Nur autorisierter Zugriff #
+!
+! ---------- DHCP for the branch user VLAN ----------
+ip dhcp excluded-address 192.168.40.1 192.168.40.20
+!
+ip dhcp pool VLAN40-BRANCH
+ network 192.168.40.0 255.255.255.0
+ default-router 192.168.40.1
+ dns-server 192.168.30.10
+!
+! ---------- LAN: trunk to BR-SW1 (router-on-a-stick) ----------
+interface GigabitEthernet0/0
+ description Trunk to BR-SW1 Gi0/1
+ no ip address
+ no shutdown
+!
+interface GigabitEthernet0/0.40
+ description VLAN 40 Branch users
+ encapsulation dot1Q 40
+ ip address 192.168.40.1 255.255.255.0
+!
+interface GigabitEthernet0/0.98
+ description VLAN 98 Management branch
+ encapsulation dot1Q 98
+ ip address 192.168.98.1 255.255.255.0
+!
+interface GigabitEthernet0/0.999
+ description Native VLAN 999, unused
+ encapsulation dot1Q 999 native
+!
+! ---------- WAN to the Berlin head office ----------
+interface GigabitEthernet0/1
+ description WAN to HQ-R1 Gi0/1
+ ip address 10.0.0.2 255.255.255.252
+ no shutdown
+!
+interface GigabitEthernet0/2
+ description Unused
+ shutdown
+!
+! ---------- Routing ----------
+! The default route to the internet is learned from HQ-R1 through OSPF.
+router ospf 1
+ router-id 2.2.2.2
+ network 192.168.40.0 0.0.0.255 area 0
+ network 192.168.98.0 0.0.0.255 area 0
+ network 10.0.0.0 0.0.0.3 area 0
+ passive-interface GigabitEthernet0/0.40
+ passive-interface GigabitEthernet0/0.98
+!
+! ---------- Security ----------
+! Only the HQ admin VLAN may open SSH sessions to this router.
+ip access-list standard SSH-ADMIN
+ permit 192.168.10.0 0.0.0.255
+!
+line con 0
+ logging synchronous
+ login local
+!
+line vty 0 4
+ access-class SSH-ADMIN in
+ transport input ssh
+ login local
+!
+! After pasting, generate the SSH keys and enable SSH version 2:
+!   crypto key generate rsa      (choose 1024 bits)
+!   ip ssh version 2
+end

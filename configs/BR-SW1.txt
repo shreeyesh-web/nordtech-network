@@ -1,0 +1,85 @@
+! =====================================================
+! Nordtech GmbH - BR-SW1 (Hamburg branch switch, root bridge)
+! Device: Cisco 2960
+! Status: draft, not yet tested in Packet Tracer
+! Replace every CHANGE_ME before use.
+! =====================================================
+hostname BR-SW1
+no ip domain-lookup
+ip domain-name nordtech.local
+service password-encryption
+enable secret CHANGE_ME
+username admin privilege 15 secret CHANGE_ME
+banner motd # Authorized access only / Nur autorisierter Zugriff #
+!
+! ---------- VLANs ----------
+vlan 40
+ name BRANCH-USERS
+vlan 98
+ name MANAGEMENT-BR
+vlan 999
+ name NATIVE-UNUSED
+!
+! ---------- Spanning tree: this switch is the root bridge ----------
+spanning-tree mode rapid-pvst
+spanning-tree vlan 40,98 priority 4096
+!
+! ---------- Access ports ----------
+interface range FastEthernet0/1 - 12
+ description Branch PCs
+ switchport mode access
+ switchport access vlan 40
+ switchport port-security
+ switchport port-security maximum 2
+ switchport port-security mac-address sticky
+ switchport port-security violation restrict
+ spanning-tree portfast
+ spanning-tree bpduguard enable
+!
+interface range FastEthernet0/13 - 24
+ description Unused
+ switchport mode access
+ switchport access vlan 999
+ shutdown
+!
+! ---------- Trunk ----------
+interface GigabitEthernet0/1
+ description Trunk to BR-R1 Gi0/0
+ switchport mode trunk
+ switchport trunk native vlan 999
+ switchport trunk allowed vlan 40,98,999
+!
+interface GigabitEthernet0/2
+ description Unused
+ switchport mode access
+ switchport access vlan 999
+ shutdown
+!
+! ---------- Management ----------
+interface Vlan1
+ no ip address
+ shutdown
+!
+interface Vlan98
+ description Management
+ ip address 192.168.98.11 255.255.255.0
+ no shutdown
+!
+ip default-gateway 192.168.98.1
+!
+! Only the HQ admin VLAN may open SSH sessions to this switch.
+access-list 10 permit 192.168.10.0 0.0.0.255
+!
+line con 0
+ logging synchronous
+ login local
+!
+line vty 0 15
+ access-class 10 in
+ transport input ssh
+ login local
+!
+! After pasting, generate the SSH keys and enable SSH version 2:
+!   crypto key generate rsa      (choose 1024 bits)
+!   ip ssh version 2
+end

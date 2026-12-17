@@ -1,0 +1,122 @@
+! =====================================================
+! Nordtech GmbH - HQ-R1 (Berlin head office router)
+! Device: Cisco 2911
+! Status: draft, not yet tested in Packet Tracer
+! Replace every CHANGE_ME before use.
+! =====================================================
+hostname HQ-R1
+no ip domain-lookup
+ip domain-name nordtech.local
+service password-encryption
+enable secret CHANGE_ME
+username admin privilege 15 secret CHANGE_ME
+banner motd # Authorized access only / Nur autorisierter Zugriff #
+!
+! ---------- DHCP for the HQ user VLANs ----------
+ip dhcp excluded-address 192.168.10.1 192.168.10.20
+ip dhcp excluded-address 192.168.20.1 192.168.20.20
+!
+ip dhcp pool VLAN10-ADMIN
+ network 192.168.10.0 255.255.255.0
+ default-router 192.168.10.1
+ dns-server 192.168.30.10
+!
+ip dhcp pool VLAN20-SALES
+ network 192.168.20.0 255.255.255.0
+ default-router 192.168.20.1
+ dns-server 192.168.30.10
+!
+! ---------- LAN: trunk to HQ-SW1 (router-on-a-stick) ----------
+interface GigabitEthernet0/0
+ description Trunk to HQ-SW1 Gi0/1
+ no ip address
+ no shutdown
+!
+interface GigabitEthernet0/0.10
+ description VLAN 10 Admin
+ encapsulation dot1Q 10
+ ip address 192.168.10.1 255.255.255.0
+ ip nat inside
+!
+interface GigabitEthernet0/0.20
+ description VLAN 20 Sales
+ encapsulation dot1Q 20
+ ip address 192.168.20.1 255.255.255.0
+ ip access-group SALES-IN in
+ ip nat inside
+!
+interface GigabitEthernet0/0.30
+ description VLAN 30 Servers
+ encapsulation dot1Q 30
+ ip address 192.168.30.1 255.255.255.0
+ ip nat inside
+!
+interface GigabitEthernet0/0.99
+ description VLAN 99 Management HQ
+ encapsulation dot1Q 99
+ ip address 192.168.99.1 255.255.255.0
+!
+interface GigabitEthernet0/0.999
+ description Native VLAN 999, unused
+ encapsulation dot1Q 999 native
+!
+! ---------- WAN to the Hamburg branch ----------
+interface GigabitEthernet0/1
+ description WAN to BR-R1 Gi0/1
+ ip address 10.0.0.1 255.255.255.252
+ ip nat inside
+ no shutdown
+!
+! ---------- Internet uplink ----------
+interface GigabitEthernet0/2
+ description Internet uplink to ISP-R Gi0/0
+ ip address 203.0.113.2 255.255.255.252
+ ip nat outside
+ no shutdown
+!
+! ---------- Routing ----------
+ip route 0.0.0.0 0.0.0.0 203.0.113.1
+!
+router ospf 1
+ router-id 1.1.1.1
+ network 192.168.10.0 0.0.0.255 area 0
+ network 192.168.20.0 0.0.0.255 area 0
+ network 192.168.30.0 0.0.0.255 area 0
+ network 192.168.99.0 0.0.0.255 area 0
+ network 10.0.0.0 0.0.0.3 area 0
+ passive-interface GigabitEthernet0/0.10
+ passive-interface GigabitEthernet0/0.20
+ passive-interface GigabitEthernet0/0.30
+ passive-interface GigabitEthernet0/0.99
+ default-information originate
+!
+! ---------- NAT overload (PAT) for both sites ----------
+ip access-list standard NAT-INSIDE
+ permit 192.168.0.0 0.0.255.255
+!
+ip nat inside source list NAT-INSIDE interface GigabitEthernet0/2 overload
+!
+! ---------- Security ----------
+! Sales may not reach the management networks at either site.
+ip access-list extended SALES-IN
+ deny ip 192.168.20.0 0.0.0.255 192.168.99.0 0.0.0.255
+ deny ip 192.168.20.0 0.0.0.255 192.168.98.0 0.0.0.255
+ permit ip any any
+!
+! Only the admin VLAN may open SSH sessions to this router.
+ip access-list standard SSH-ADMIN
+ permit 192.168.10.0 0.0.0.255
+!
+line con 0
+ logging synchronous
+ login local
+!
+line vty 0 4
+ access-class SSH-ADMIN in
+ transport input ssh
+ login local
+!
+! After pasting, generate the SSH keys and enable SSH version 2:
+!   crypto key generate rsa      (choose 1024 bits)
+!   ip ssh version 2
+end
